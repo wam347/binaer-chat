@@ -82,8 +82,8 @@
 
   /* Pause / Übersicht */
   .status{display:flex;gap:10px;flex-wrap:wrap;margin:10px 0}
-  .status span{padding:6px 12px;border-radius:8px;background:var(--grau)}
-  .status span.fertig{background:#dff3e4;color:var(--ok);font-weight:bold}
+  .status > span{padding:6px 12px;border-radius:8px;background:var(--grau)}
+  .status > span.fertig{background:#dff3e4;color:var(--ok);font-weight:bold}
   .tipp{display:none;background:#eef7ff;border-left:5px solid var(--blau);padding:10px 14px;border-radius:8px;margin-top:10px}
   .tipp.offen{display:block}
   table.uebersicht{width:100%;border-collapse:collapse;margin:8px 0 14px}
@@ -111,12 +111,25 @@
     .blase{font-size:1.2rem;max-width:92%}
     .tasten button{width:48px}
   }
+  /* Übersetzungen */
+  .ue{display:block;font-size:.86em;color:#5a6b7d;font-style:italic;font-weight:normal;margin-top:2px}
+  .uei{font-size:.86em;color:#5a6b7d;font-style:italic;font-weight:normal}
+  button .ue, button .uei, .rk-kopf .uei, th .ue{color:inherit;opacity:.8}
+  .blase .ue{display:none}
+  #sprache{font:inherit;font-size:.9rem;padding:4px 8px;border-radius:8px;border:none;background:#45515e;color:#fff}
+  .aufgabe + .aufgabe{margin-top:6px}
+  #aufgaben .ue{font-size:.8em}
 </style>
 </head>
 <body>
 <div id="kopf">
   <h1>Binär-Chat – Rollenspiel</h1>
   <span class="info" id="kopfInfo"></span>
+  <select id="sprache" title="Sprache / Мова / Dil" class="keinDruck">
+    <option value="de">Deutsch</option>
+    <option value="uk">Deutsch + Українська</option>
+    <option value="tr">Deutsch + Türkçe</option>
+  </select>
   <span id="online" title="Verbindung"></span>
 </div>
 <div id="app"></div>
@@ -125,7 +138,7 @@
 /* ================================================================
    KONFIGURATION
    ================================================================ */
-// Pfad zum Chat-Server (liegt im selben Ordner wie die Original-App)
+// Pfad zum Chat-Server (liegt im selben Ordner)
 const API = "update.php";
 
 const ROLLEN = ["A","B","C","D"];
@@ -139,32 +152,209 @@ const KARTEN = {
   C: [ [["00101100","B"]], [["00100101","B"]], [["01101101","D"]], [["10000011","A"],["00111110","D"]] ],
   D: [ [["11011101","C"]], [["10001001","A"],["01010001","B"]], [["00110110","C"]], [["10111110","B"]] ]
 };
-// Formulierung auf der Rollenkarte je Runde
-const VERB = ["für","an","an","an"];
+// Formulierung auf der Rollenkarte je Runde: "fuer" (Runde 1) bzw. "an" (ab Runde 2)
+const VERB = ["fuer","an","an","an"];
 
-// Leitfragen und Tipps für die Besprechung nach jeder Runde
+/* ================================================================
+   TEXTE  (de = Deutsch, uk = Ukrainisch, tr = Türkisch)
+   Platzhalter in geschweiften Klammern, z. B. {n} = Rundennummer
+   ================================================================ */
+const TXT = {
+  // Einleitung
+  willkommen: {de:"Willkommen zum Rollenspiel „Binär-Chat“",
+    uk:"Ласкаво просимо до рольової гри «Бінарний чат»",
+    tr:"„İkili Sohbet“ rol oyununa hoş geldiniz"},
+  einleitung: {de:"Ihr arbeitet in Gruppen zu je <b>4 Teilnehmern</b>. Alle Teilnehmer einer Gruppe sind im selben Chat-Kanal – jeder sieht also jede Nachricht. Ihr dürft nur <b>Nullen und Einsen</b> senden.",
+    uk:"Ви працюєте в групах по <b>4 учасники</b>. Усі учасники групи перебувають в одному чат-каналі – тобто кожен бачить кожне повідомлення. Надсилати можна лише <b>нулі та одиниці</b>.",
+    tr:"<b>4 kişilik</b> gruplar halinde çalışıyorsunuz. Bir gruptaki tüm katılımcılar aynı sohbet kanalındadır – yani herkes her mesajı görür. Yalnızca <b>sıfır ve bir</b> gönderebilirsiniz."},
+  ablauf: {de:"So läuft es ab", uk:"Як це відбувається", tr:"Nasıl işliyor?"},
+  regel1: {de:"Legt in der Gruppe einen <b>gemeinsamen Gruppennamen</b> fest und gebt ihn unten ein. Jeder bekommt automatisch eine <b>Rollenkarte</b> (A, B, C oder D).",
+    uk:"Домовтеся в групі про <b>спільну назву групи</b> і введіть її нижче. Кожен автоматично отримає <b>рольову картку</b> (A, B, C або D).",
+    tr:"Grup içinde <b>ortak bir grup adı</b> belirleyin ve aşağıya girin. Herkes otomatik olarak bir <b>rol kartı</b> alır (A, B, C veya D)."},
+  regel2: {de:"In jeder Runde sendet jeder für sich die Nachrichten von seiner Rollenkarte in den Chat.",
+    uk:"У кожному раунді кожен самостійно надсилає в чат повідомлення зі своєї рольової картки.",
+    tr:"Her turda herkes kendi rol kartındaki mesajları sohbete kendi başına gönderir."},
+  regel3: {de:"Achtet auf die empfangenen Nachrichten und notiert direkt im Chat, <b>von wem</b> und <b>für wen</b> sie eurer Meinung nach waren.",
+    uk:"Стежте за отриманими повідомленнями і позначайте прямо в чаті, <b>від кого</b> і <b>для кого</b> вони, на вашу думку, були.",
+    tr:"Gelen mesajlara dikkat edin ve sizce <b>kimden</b> ve <b>kime</b> olduklarını doğrudan sohbette not edin."},
+  regel4: {de:"Nach jeder Runde setzt ihr euch zusammen, besprecht die Probleme und entwickelt Lösungsideen. Diese probiert ihr in der nächsten Runde aus.",
+    uk:"Після кожного раунду ви збираєтеся разом, обговорюєте проблеми та придумуєте ідеї рішень. Їх ви випробовуєте в наступному раунді.",
+    tr:"Her turdan sonra bir araya gelir, sorunları konuşur ve çözüm fikirleri geliştirirsiniz. Bunları bir sonraki turda denersiniz."},
+  regel5: {de:"<b>Ziel:</b> Am Ende aller 4 Runden wisst ihr, welche Nachricht von wem für wen war.",
+    uk:"<b>Мета:</b> наприкінці всіх 4 раундів ви знаєте, яке повідомлення від кого і для кого було.",
+    tr:"<b>Amaç:</b> 4 turun sonunda hangi mesajın kimden kime gittiğini biliyorsunuz."},
+  wichtig: {de:"<b>Wichtig:</b> Die Rollenkarten dürfen <b>nicht</b> untereinander verglichen werden. Während einer laufenden Chat-Runde dürft ihr nur über den Chat kommunizieren – sonst herrscht <b>Funkstille</b>!",
+    uk:"<b>Важливо:</b> рольові картки <b>не можна</b> порівнювати між собою. Під час раунду спілкуватися можна лише через чат – в іншому разі діє <b>радіомовчання</b>!",
+    tr:"<b>Önemli:</b> Rol kartları birbiriyle <b>karşılaştırılamaz</b>. Sohbet turu sürerken yalnızca sohbet üzerinden iletişim kurabilirsiniz – aksi halde <b>telsiz sessizliği</b> geçerlidir!"},
+  weiterFrage: {de:"Weitermachen?", uk:"Продовжити?", tr:"Devam edilsin mi?"},
+  weiterText: {de:"Du bist bereits in der Gruppe <b>{g}</b> als Teilnehmer <b>{r}</b>.",
+    uk:"Ти вже в групі <b>{g}</b> як учасник <b>{r}</b>.",
+    tr:"Zaten <b>{g}</b> grubunda <b>{r}</b> katılımcısısın."},
+  weiterKnopf: {de:"Weitermachen", uk:"Продовжити", tr:"Devam et"},
+  beitretenTitel: {de:"Gruppe beitreten", uk:"Приєднатися до групи", tr:"Gruba katıl"},
+  beitretenKnopf: {de:"Beitreten", uk:"Приєднатися", tr:"Katıl"},
+  nameTipp: {de:"Tipp: Wählt einen eindeutigen Namen (z. B. mit Datum), damit sich keine fremde Gruppe in euren Kanal verirrt. Groß-/Kleinschreibung spielt keine Rolle.",
+    uk:"Порада: оберіть унікальну назву (наприклад, з датою), щоб до вашого каналу випадково не потрапила інша група. Великі й малі літери значення не мають.",
+    tr:"İpucu: Başka bir grubun kanalınıza yanlışlıkla girmemesi için benzersiz bir ad seçin (ör. tarihli). Büyük/küçük harf fark etmez."},
+  fehlerName: {de:"Bitte einen Gruppennamen mit mindestens 3 Zeichen eingeben.",
+    uk:"Введи назву групи щонайменше з 3 символів.",
+    tr:"Lütfen en az 3 karakterli bir grup adı gir."},
+  fehlerServer: {de:"Keine Verbindung zum Chat-Server.", uk:"Немає з'єднання з чат-сервером.", tr:"Sohbet sunucusuna bağlantı yok."},
+  verbinde: {de:"Verbinde mit Gruppe „{g}“ …", uk:"Підключення до групи «{g}» …", tr:"„{g}“ grubuna bağlanılıyor …"},
+
+  // Lobby
+  gruppe: {de:"Gruppe „{g}“", uk:"Група «{g}»", tr:"Grup „{g}“"},
+  warteServer: {de:"Warte auf Rückmeldung vom Server …", uk:"Очікую відповіді від сервера …", tr:"Sunucudan yanıt bekleniyor …"},
+  anmelden: {de:"Melde mich in der Gruppe an …", uk:"Реєструюся в групі …", tr:"Gruba kaydolunuyor …"},
+  voll: {de:"Diese Gruppe ist bereits voll (4 Teilnehmer). Bitte wählt einen anderen Gruppennamen.",
+    uk:"Ця група вже заповнена (4 учасники). Оберіть, будь ласка, іншу назву групи.",
+    tr:"Bu grup zaten dolu (4 katılımcı). Lütfen başka bir grup adı seçin."},
+  zurueck: {de:"Zurück", uk:"Назад", tr:"Geri"},
+  duBist: {de:"Du bist Teilnehmer", uk:"Ти – учасник", tr:"Senin rolün"},
+  anzahl: {de:"Teilnehmer in der Gruppe: <b>{n}/4</b>", uk:"Учасників у групі: <b>{n}/4</b>", tr:"Gruptaki katılımcılar: <b>{n}/4</b>"},
+  geheim: {de:"Zeige deine Rollenkarte niemandem! Sie gilt nur für dich.",
+    uk:"Нікому не показуй свою рольову картку! Вона лише для тебе.",
+    tr:"Rol kartını kimseye gösterme! Sadece senin için geçerli."},
+  warteAlle: {de:"Warte, bis alle 4 Teilnehmer beigetreten sind …", uk:"Зачекай, доки приєднаються всі 4 учасники …", tr:"4 katılımcının hepsi katılana kadar bekle …"},
+  alleDa: {de:"Alle 4 Teilnehmer sind da. Ab jetzt herrscht Funkstille!", uk:"Усі 4 учасники на місці. Відтепер – радіомовчання!", tr:"4 katılımcının hepsi burada. Artık telsiz sessizliği geçerli!"},
+  rundeStarten: {de:"Runde {n} starten", uk:"Почати раунд {n}", tr:"{n}. turu başlat"},
+  trotzdem: {de:"trotzdem starten", uk:"все одно почати", tr:"yine de başlat"},
+  trotzdemFrage: {de:"Es sind noch nicht alle 4 Teilnehmer da. Trotzdem starten?", uk:"Ще не всі 4 учасники на місці. Все одно почати?", tr:"Henüz 4 katılımcının hepsi burada değil. Yine de başlatılsın mı?"},
+  verlassen: {de:"Gruppe verlassen", uk:"Вийти з групи", tr:"Gruptan ayrıl"},
+  verlassenFrage: {de:"Gruppe wirklich verlassen? Dein Spielstand auf diesem Gerät wird gelöscht.",
+    uk:"Справді вийти з групи? Твій прогрес на цьому пристрої буде видалено.",
+    tr:"Gruptan gerçekten ayrılmak istiyor musun? Bu cihazdaki oyun durumun silinecek."},
+
+  // Rollenkarte
+  rollenkarte: {de:"Rollenkarte {r}", uk:"Рольова картка {r}", tr:"Rol kartı {r}"},
+  rundeN: {de:"Runde {n}:", uk:"Раунд {n}:", tr:"{n}. tur:"},
+  sendeFuer: {de:"sende {d} für <b>{an}</b>", uk:"надішли {d} для <b>{an}</b>", tr:"{d} gönder, <b>{an}</b> için"},
+  sendeAn: {de:"sende {d} an <b>{an}</b>", uk:"надішли {d} для <b>{an}</b>", tr:"{d} gönder, alıcı: <b>{an}</b>"},
+
+  // Chat
+  deineKarte: {de:"Deine Rollenkarte {r}, Runde {n}:", uk:"Твоя рольова картка {r}, раунд {n}:", tr:"Rol kartın {r}, {n}. tur:"},
+  chatIntro: {de:"Runde {n} – Kanal der Gruppe „{g}“. Sende die Nachrichten von deiner Rollenkarte.",
+    uk:"Раунд {n} – канал групи «{g}». Надішли повідомлення зі своєї рольової картки.",
+    tr:"{n}. tur – „{g}“ grubunun kanalı. Rol kartındaki mesajları gönder."},
+  meineNotiz: {de:"Meine Notiz:", uk:"Моя нотатка:", tr:"Notum:"},
+  von: {de:"von", uk:"від", tr:"kimden"},
+  fuer: {de:"für", uk:"для", tr:"kime"},
+  senden: {de:"Senden", uk:"Надіслати", tr:"Gönder"},
+  rundeBeenden: {de:"Runde beenden", uk:"Завершити раунд", tr:"Turu bitir"},
+  beendenFrage: {de:"Runde {n} beenden? Danach kannst du in dieser Runde nichts mehr senden.",
+    uk:"Завершити раунд {n}? Після цього ти більше не зможеш нічого надсилати в цьому раунді.",
+    tr:"{n}. tur bitirilsin mi? Bundan sonra bu turda artık bir şey gönderemezsin."},
+
+  // Besprechung
+  pauseTitel: {de:"Runde {n} beendet – setzt euch zusammen!", uk:"Раунд {n} завершено – зберіться разом!", tr:"{n}. tur bitti – bir araya gelin!"},
+  pauseText: {de:"Die Funkstille ist aufgehoben. Setzt euch jetzt in eurer Gruppe zusammen, besprecht die aufgetretenen Probleme und entwickelt Lösungsideen. <b>Die Rollenkarten bleiben weiterhin geheim!</b>",
+    uk:"Радіомовчання скасовано. Зберіться тепер у своїй групі, обговоріть проблеми, що виникли, і придумайте ідеї рішень. <b>Рольові картки й далі залишаються таємними!</b>",
+    tr:"Telsiz sessizliği kalktı. Şimdi grubunuzla bir araya gelin, ortaya çıkan sorunları konuşun ve çözüm fikirleri geliştirin. <b>Rol kartları gizli kalmaya devam ediyor!</b>"},
+  werFertig: {de:"Wer hat Runde {n} schon beendet?", uk:"Хто вже завершив раунд {n}?", tr:"{n}. turu kimler bitirdi?"},
+  fertig: {de:"fertig ✓", uk:"готово ✓", tr:"bitti ✓"},
+  nochImChat: {de:"noch im Chat", uk:"ще в чаті", tr:"hâlâ sohbette"},
+  besprecht: {de:"Besprecht in der Gruppe", uk:"Обговоріть у групі", tr:"Grupta konuşun"},
+  tippZeigen: {de:"💡 Tipp anzeigen", uk:"Показати підказку", tr:"İpucunu göster"},
+  mitschrift: {de:"Deine Mitschrift aus Runde {n}", uk:"Твої нотатки з раунду {n}", tr:"{n}. turdan notların"},
+  empfangen: {de:"Empfangen", uk:"Отримано", tr:"Alınan"},
+  vonFrage: {de:"von?", uk:"від?", tr:"kimden?"},
+  fuerFrage: {de:"für?", uk:"для?", tr:"kime?"},
+  keineEmpfangen: {de:"Du hast in dieser Runde keine Nachrichten empfangen.", uk:"У цьому раунді ти не отримав жодного повідомлення.", tr:"Bu turda hiç mesaj almadın."},
+  ideeNaechste: {de:"Unsere Lösungsidee für die nächste Runde", uk:"Наша ідея рішення для наступного раунду", tr:"Bir sonraki tur için çözüm fikrimiz"},
+  idee: {de:"Unsere Lösungsidee", uk:"Наша ідея рішення", tr:"Çözüm fikrimiz"},
+  zurUebersicht: {de:"Zur Gesamtübersicht", uk:"До загального огляду", tr:"Genel bakışa git"},
+
+  // Leitfragen und Tipps
+  f1a: {de:"Welche Nachrichten habt ihr empfangen? Vergleicht eure Mitschriften (nicht die Rollenkarten!).",
+    uk:"Які повідомлення ви отримали? Порівняйте свої нотатки (не рольові картки!).",
+    tr:"Hangi mesajları aldınız? Notlarınızı karşılaştırın (rol kartlarını değil!)."},
+  f1b: {de:"Konntet ihr erkennen, <b>für wen</b> eine Nachricht bestimmt war?",
+    uk:"Чи змогли ви визначити, <b>для кого</b> було призначене повідомлення?",
+    tr:"Bir mesajın <b>kime</b> gönderildiğini anlayabildiniz mi?"},
+  f1c: {de:"Konntet ihr erkennen, <b>von wem</b> eine Nachricht kam?",
+    uk:"Чи змогли ви визначити, <b>від кого</b> надійшло повідомлення?",
+    tr:"Bir mesajın <b>kimden</b> geldiğini anlayabildiniz mi?"},
+  f1d: {de:"Welches Problem ist aufgetreten und wie könntet ihr es lösen?",
+    uk:"Яка проблема виникла і як ви могли б її розв'язати?",
+    tr:"Hangi sorun ortaya çıktı ve bunu nasıl çözebilirsiniz?"},
+  t1: {de:"Überlegt, welche Information ihr <i>zusätzlich</i> zu den 8 Datenbits mitschicken müsstet, damit jeder sofort weiß, ob die Nachricht für ihn ist.",
+    uk:"Подумайте, яку інформацію вам треба було б надсилати <i>додатково</i> до 8 біт даних, щоб кожен одразу знав, чи повідомлення для нього.",
+    tr:"8 veri bitine <i>ek olarak</i> hangi bilgiyi göndermeniz gerektiğini düşünün; böylece herkes mesajın kendisine ait olup olmadığını hemen bilsin."},
+  f2a: {de:"Hat eure Lösungsidee funktioniert? Wusste jeder Empfänger, dass eine Nachricht für ihn war?",
+    uk:"Чи спрацювала ваша ідея? Чи знав кожен одержувач, що повідомлення було для нього?",
+    tr:"Çözüm fikriniz işe yaradı mı? Her alıcı mesajın kendisi için olduğunu biliyor muydu?"},
+  f2b: {de:"Ihr dürft nur 0 und 1 senden. Wie könnt ihr die vier Teilnehmer mit möglichst wenigen Bits unterscheiden?",
+    uk:"Надсилати можна лише 0 і 1. Як розрізнити чотирьох учасників за допомогою якомога меншої кількості бітів?",
+    tr:"Yalnızca 0 ve 1 gönderebilirsiniz. Dört katılımcıyı mümkün olduğunca az bitle nasıl ayırt edebilirsiniz?"},
+  f2c: {de:"Wo genau in der Nachricht steht diese Zusatzinformation – und woran erkennt der Empfänger, wo die Daten anfangen?",
+    uk:"Де саме в повідомленні міститься ця додаткова інформація – і як одержувач розпізнає, де починаються дані?",
+    tr:"Bu ek bilgi mesajın tam olarak neresinde yer alıyor – ve alıcı verilerin nerede başladığını nasıl anlıyor?"},
+  t2: {de:"Vier Teilnehmer = vier verschiedene Zustände. Mit wie vielen Bits kann man vier Zustände darstellen? Vereinbart für jeden Teilnehmer eine feste Adresse und stellt sie <i>vor</i> die Daten.",
+    uk:"Чотири учасники = чотири різні стани. Скількома бітами можна представити чотири стани? Домовтеся про фіксовану адресу для кожного учасника і ставте її <i>перед</i> даними.",
+    tr:"Dört katılımcı = dört farklı durum. Dört durum kaç bitle gösterilebilir? Her katılımcı için sabit bir adres belirleyin ve bunu verilerin <i>önüne</i> koyun."},
+  f3a: {de:"Konnte jeder Empfänger seine Nachrichten sicher erkennen?",
+    uk:"Чи кожен одержувач зміг надійно розпізнати свої повідомлення?",
+    tr:"Her alıcı kendi mesajlarını kesin olarak tanıyabildi mi?"},
+  f3b: {de:"Wusste der Empfänger auch, <b>von wem</b> die Nachricht stammt? Was wäre, wenn er antworten möchte?",
+    uk:"Чи знав одержувач також, <b>від кого</b> повідомлення? А якщо він захоче відповісти?",
+    tr:"Alıcı mesajın <b>kimden</b> geldiğini de biliyor muydu? Ya cevap vermek isterse?"},
+  f3c: {de:"Wie sieht euer Nachrichtenformat jetzt aus? Schreibt es als Schema auf, z. B. [ … | … | Daten ].",
+    uk:"Як тепер виглядає ваш формат повідомлення? Запишіть його у вигляді схеми, напр. [ … | … | дані ].",
+    tr:"Mesaj formatınız şimdi nasıl görünüyor? Bir şema olarak yazın, ör. [ … | … | veri ]."},
+  t3: {de:"Ergänzt neben der Empfängeradresse auch die Absenderadresse, z. B. <span class='bits'>[Absender 2 Bit | Empfänger 2 Bit | Daten 8 Bit]</span>. Alle müssen sich an dieselbe Reihenfolge halten!",
+    uk:"Окрім адреси одержувача, додайте також адресу відправника, напр. <span class='bits'>[відправник 2 біти | одержувач 2 біти | дані 8 біт]</span>. Усі мають дотримуватися однакового порядку!",
+    tr:"Alıcı adresinin yanına gönderen adresini de ekleyin, ör. <span class='bits'>[gönderen 2 bit | alıcı 2 bit | veri 8 bit]</span>. Herkes aynı sıraya uymalı!"},
+  f4a: {de:"Hat euer Nachrichtenformat in Runde 4 für alle Nachrichten funktioniert?",
+    uk:"Чи спрацював ваш формат повідомлення в раунді 4 для всіх повідомлень?",
+    tr:"Mesaj formatınız 4. turda tüm mesajlar için işe yaradı mı?"},
+  f4b: {de:"Ihr habt gemeinsam Regeln für die Kommunikation vereinbart. Wie nennt man solche Regeln in der IT?",
+    uk:"Ви разом домовилися про правила спілкування. Як називають такі правила в ІТ?",
+    tr:"İletişim için birlikte kurallar belirlediniz. BT'de bu tür kurallara ne denir?"},
+  f4c: {de:"Wo begegnen euch Absender- und Empfängeradressen in echten Netzwerken?",
+    uk:"Де в справжніх мережах трапляються адреси відправника та одержувача?",
+    tr:"Gerçek ağlarda gönderen ve alıcı adresleriyle nerede karşılaşırsınız?"},
+  t4: {de:"Ein <b>Protokoll</b> legt das Format einer Nachricht fest. In echten Netzwerken stehen z. B. im Ethernet-Frame die Ziel- und Quell-MAC-Adresse und im IP-Header die Quell- und Ziel-IP-Adresse vor den eigentlichen Nutzdaten.",
+    uk:"<b>Протокол</b> визначає формат повідомлення. У справжніх мережах, наприклад, в Ethernet-кадрі перед корисними даними стоять MAC-адреси призначення та джерела, а в IP-заголовку – IP-адреси джерела та призначення.",
+    tr:"Bir <b>protokol</b>, bir mesajın formatını belirler. Gerçek ağlarda örneğin Ethernet çerçevesinde hedef ve kaynak MAC adresi, IP başlığında ise kaynak ve hedef IP adresi asıl verilerin önünde yer alır."},
+
+  // Übersicht
+  ueTitel: {de:"Gesamtübersicht – Teilnehmer {r}, Gruppe „{g}“", uk:"Загальний огляд – учасник {r}, група «{g}»", tr:"Genel bakış – katılımcı {r}, grup „{g}“"},
+  ueText: {de:"Hier siehst du alle Nachrichten, die du gesendet und empfangen hast, und deine Notizen dazu. Mit „Auflösung anzeigen“ werden alle Rollenkarten aufgedeckt und deine Zuordnungen geprüft.",
+    uk:"Тут ти бачиш усі повідомлення, які ти надіслав і отримав, а також свої нотатки до них. Кнопка «Показати розв'язок» відкриває всі рольові картки та перевіряє твої відповіді.",
+    tr:"Burada gönderdiğin ve aldığın tüm mesajları ve bunlarla ilgili notlarını görüyorsun. „Çözümü göster“ ile tüm rol kartları açılır ve eşleştirmelerin kontrol edilir."},
+  aufloesen: {de:"Auflösung anzeigen", uk:"Показати розв'язок", tr:"Çözümü göster"},
+  ausblenden: {de:"Auflösung ausblenden", uk:"Сховати розв'язок", tr:"Çözümü gizle"},
+  drucken: {de:"Drucken / als PDF speichern", uk:"Друк / зберегти як PDF", tr:"Yazdır / PDF olarak kaydet"},
+  ergebnis: {de:"Richtig zugeordnet: <b>{a} von {b}</b> Angaben (von/für).",
+    uk:"Правильно визначено: <b>{a} з {b}</b> відповідей (від/для).",
+    tr:"Doğru eşleştirme: <b>{b} bilgiden {a}</b> (kimden/kime)."},
+  adressen: {de:"Adressen im Lösungsvorschlag:", uk:"Адреси в зразку розв'язку:", tr:"Çözüm önerisindeki adresler:"},
+  absender: {de:"Absender", uk:"відправник", tr:"gönderen"},
+  empfaenger: {de:"Empfänger", uk:"одержувач", tr:"alıcı"},
+  daten: {de:"Daten", uk:"дані", tr:"veri"},
+  rundeTitel: {de:"Runde {n}", uk:"Раунд {n}", tr:"{n}. tur"},
+  gesendet: {de:"Gesendet:", uk:"Надіслано:", tr:"Gönderilen:"},
+  empfNotiert: {de:"Empfangen und notiert:", uk:"Отримано та позначено:", tr:"Alınan ve not edilen:"},
+  nachricht: {de:"Nachricht", uk:"Повідомлення", tr:"Mesaj"},
+  aufbau: {de:"Aufbau (Schema A=00…D=11)", uk:"Структура (схема A=00…D=11)", tr:"Yapı (şema A=00…D=11)"},
+  richtigVonFuer: {de:"Richtig: von / für", uk:"Правильно: від / для", tr:"Doğru: kimden / kime"},
+  keineNachrichten: {de:"keine Nachrichten empfangen", uk:"повідомлень не отримано", tr:"mesaj alınmadı"},
+  nichtZuordnen: {de:"nicht zuzuordnen", uk:"не вдалося визначити", tr:"eşleştirilemedi"},
+  keineAdresse: {de:"keine Adresse", uk:"без адреси", tr:"adres yok"},
+  kopf: {de:"Kopf", uk:"заголовок", tr:"başlık"},
+  eureIdee: {de:"Eure Lösungsidee:", uk:"Ваша ідея рішення:", tr:"Çözüm fikriniz:"},
+  aufloesungRunde: {de:"Auflösung Runde {n} (alle Rollenkarten):", uk:"Розв'язок раунду {n} (усі рольові картки):", tr:"{n}. tur çözümü (tüm rol kartları):"},
+  an: {de:"an", uk:"для", tr:"kime"},
+  mitAdressierung: {de:"mit Adressierung [Absender | Empfänger | Daten]", uk:"з адресацією [відправник | одержувач | дані]", tr:"adreslemeyle [gönderen | alıcı | veri]"},
+  neu: {de:"Neue Gruppe / von vorn beginnen", uk:"Нова група / почати спочатку", tr:"Yeni grup / baştan başla"}
+};
+
+// Leitfragen und Tipps für die Besprechung nach jeder Runde (Schlüssel aus TXT)
 const BESPRECHUNG = {
-  1: { fragen: [
-        "Welche Nachrichten habt ihr empfangen? Vergleicht eure Mitschriften (nicht die Rollenkarten!).",
-        "Konntet ihr erkennen, <b>für wen</b> eine Nachricht bestimmt war?",
-        "Konntet ihr erkennen, <b>von wem</b> eine Nachricht kam?",
-        "Welches Problem ist aufgetreten und wie könntet ihr es lösen?"],
-       tipp: "Überlegt, welche Information ihr <i>zusätzlich</i> zu den 8 Datenbits mitschicken müsstet, damit jeder sofort weiß, ob die Nachricht für ihn ist." },
-  2: { fragen: [
-        "Hat eure Lösungsidee funktioniert? Wusste jeder Empfänger, dass eine Nachricht für ihn war?",
-        "Ihr dürft nur 0 und 1 senden. Wie könnt ihr die vier Teilnehmer mit möglichst wenigen Bits unterscheiden?",
-        "Wo genau in der Nachricht steht diese Zusatzinformation – und woran erkennt der Empfänger, wo die Daten anfangen?"],
-       tipp: "Vier Teilnehmer = vier verschiedene Zustände. Mit wie vielen Bits kann man vier Zustände darstellen? Vereinbart für jeden Teilnehmer eine feste Adresse und stellt sie <i>vor</i> die Daten." },
-  3: { fragen: [
-        "Konnte jeder Empfänger seine Nachrichten sicher erkennen?",
-        "Wusste der Empfänger auch, <b>von wem</b> die Nachricht stammt? Was wäre, wenn er antworten möchte?",
-        "Wie sieht euer Nachrichtenformat jetzt aus? Schreibt es als Schema auf, z. B. [ … | … | Daten ]."],
-       tipp: "Ergänzt neben der Empfängeradresse auch die Absenderadresse, z. B. <span class='bits'>[Absender 2 Bit | Empfänger 2 Bit | Daten 8 Bit]</span>. Alle müssen sich an dieselbe Reihenfolge halten!" },
-  4: { fragen: [
-        "Hat euer Nachrichtenformat in Runde 4 für alle Nachrichten funktioniert?",
-        "Ihr habt gemeinsam Regeln für die Kommunikation vereinbart. Wie nennt man solche Regeln in der IT?",
-        "Wo begegnen euch Absender- und Empfängeradressen in echten Netzwerken?"],
-       tipp: "Ein <b>Protokoll</b> legt das Format einer Nachricht fest. In echten Netzwerken stehen z. B. im Ethernet-Frame die Ziel- und Quell-MAC-Adresse und im IP-Header die Quell- und Ziel-IP-Adresse vor den eigentlichen Nutzdaten." }
+  1: {fragen:["f1a","f1b","f1c","f1d"], tipp:"t1"},
+  2: {fragen:["f2a","f2b","f2c"],       tipp:"t2"},
+  3: {fragen:["f3a","f3b","f3c"],       tipp:"t3"},
+  4: {fragen:["f4a","f4b","f4c"],       tipp:"t4"}
 };
 
 /* ================================================================
@@ -187,8 +377,24 @@ const speicher = (() => {
 let ID = speicher.get("bc_id");
 if(!ID){ ID = Math.random().toString(36).slice(2,10) + Date.now().toString(36).slice(-4); speicher.set("bc_id", ID); }
 
+/* ---------- Sprache ---------- */
+let SPRACHE = speicher.get("bc_sprache") || "de";
+if(!["de","uk","tr"].includes(SPRACHE)) SPRACHE = "de";
+const fuelle = (s, v) => s.replace(/\{(\w+)\}/g, (m, k) => (v && k in v) ? v[k] : m);
+const T  = (k, v) => fuelle(TXT[k].de, v);                                          // nur Deutsch
+const UE = (k, v) => SPRACHE === "de" ? "" : fuelle(TXT[k][SPRACHE] || "", v);      // nur Übersetzung
+// Block: Deutsch, darunter die Übersetzung
+const B  = (k, v) => { const u = UE(k, v); return T(k, v) + (u ? `<span class="ue" lang="${SPRACHE}">${u}</span>` : ""); };
+// Inline: Deutsch · Übersetzung in einer Zeile
+const I  = (k, v) => { const u = UE(k, v); return T(k, v) + (u ? ` <span class="uei" lang="${SPRACHE}">${u}</span>` : ""); };
+// Reiner Text (für Bestätigungsfenster)
+const P  = (k, v) => { const roh = s => s.replace(/<[^>]+>/g, ""); const u = UE(k, v); return roh(T(k, v)) + (u ? "\n\n" + roh(u) : ""); };
+
 function aufgaben(rolle, runde){
   return KARTEN[rolle][runde-1].map(([d,an]) => ({d, an}));
+}
+function aufgabeHTML(a, runde){
+  return B(VERB[runde-1] === "fuer" ? "sendeFuer" : "sendeAn", {d:`<span class="bits">${a.d}</span>`, an:a.an});
 }
 function loesung(runde){
   const l = [];
@@ -206,7 +412,8 @@ function kanalName(roh){
 /* ================================================================
    ZUSTAND
    ================================================================ */
-let S = null;   // Spielstand der aktuellen Gruppe
+let S = null;          // Spielstand der aktuellen Gruppe
+let LEHRER = false;
 function neuerZustand(gruppe){
   return {gruppe, rolle:null, runde:1, phase:"lobby", tc:{}, log:{}, notizen:{}};
 }
@@ -223,7 +430,7 @@ function kopfAktualisieren(){
 function setOnline(z){ const o=$("#online"); o.className = z===null ? "" : (z ? "an" : "aus"); o.title = z ? "verbunden" : "keine Verbindung"; }
 
 /* ================================================================
-   SERVER-KOMMUNIKATION  (kompatibel mit update.php des Original-Chats)
+   SERVER-KOMMUNIKATION
    ================================================================ */
 async function anfrage(kanal, tc, nachricht, signal){
   const url = `${API}?kanal=${encodeURIComponent(kanal)}&timecode=${encodeURIComponent(tc)}&nachricht=${encodeURIComponent(nachricht||"")}`;
@@ -232,7 +439,7 @@ async function anfrage(kanal, tc, nachricht, signal){
   return r.json();
 }
 
-let GEN = 0, ABBRUCH = null, AUSGANG = [];
+let GEN = 0, ABBRUCH = null, AUSGANG = [], SENDET = false;
 function stoppeSchleife(){ GEN++; if(ABBRUCH) ABBRUCH.abort(); }
 
 /* Dauerschleife: Nachrichten abholen, wartende eigene Nachrichten senden.
@@ -244,16 +451,17 @@ function starteSchleife(kanal, holeTc, setzeTc, beiNachrichten){
       const msg = AUSGANG[0] || "";
       ABBRUCH = new AbortController();
       const t = setTimeout(() => ABBRUCH && ABBRUCH.abort(), msg ? 8000 : 15000);
+      SENDET = !!msg;
       try{
         const j = await anfrage(kanal, holeTc(), msg, ABBRUCH.signal);
-        clearTimeout(t);
+        clearTimeout(t); SENDET = false;
         if(g !== GEN) return;
         if(msg) AUSGANG.shift();
         setzeTc(String(j.timecode));
         if(j.nachrichten && j.nachrichten.length) beiNachrichten(j.nachrichten);
         setOnline(true);
       }catch(e){
-        clearTimeout(t);
+        clearTimeout(t); SENDET = false;
         if(g !== GEN) return;
         if(e.name === "AbortError") continue;          // neue eigene Nachricht wartet -> sofort weiter
         setOnline(false);
@@ -264,7 +472,7 @@ function starteSchleife(kanal, holeTc, setzeTc, beiNachrichten){
 }
 function senden(text){
   AUSGANG.push(text);
-  if(AUSGANG.length === 1 && ABBRUCH) ABBRUCH.abort(); // laufende Abfrage abbrechen, damit sofort gesendet wird
+  if(AUSGANG.length === 1 && ABBRUCH && !SENDET) ABBRUCH.abort(); // laufende Abfrage abbrechen, damit sofort gesendet wird
 }
 
 /* Steuer-Kanal (Beitritt + "Runde fertig"), unsichtbar für die Schüler */
@@ -284,6 +492,21 @@ function starteSteuerSchleife(beiAenderung){
 }
 
 /* ================================================================
+   SPRACHUMSCHALTER
+   ================================================================ */
+async function spracheWechseln(neu){
+  SPRACHE = neu; speicher.set("bc_sprache", neu);
+  document.documentElement.lang = neu === "de" ? "de" : "de-" + neu;
+  if(LEHRER) return;
+  if(!S){ const alt = $("#gruppe") ? $("#gruppe").value : ""; zeigeStart(); $("#gruppe").value = alt; return; }
+  if(S.phase === "chat"){
+    // laufende eigene Nachrichten erst fertig senden lassen
+    for(let i = 0; i < 30 && (AUSGANG.length || SENDET); i++) await sleep(100);
+  }
+  phaseAnzeigen();
+}
+
+/* ================================================================
    SEITE 1: EINLEITUNG
    ================================================================ */
 function zeigeStart(){
@@ -294,44 +517,39 @@ function zeigeStart(){
   $("#app").innerHTML = `
   <main>
     <div class="karte">
-      <h2>Willkommen zum Rollenspiel „Binär-Chat“</h2>
-      <p>Ihr arbeitet in Gruppen zu je <b>4 Teilnehmern</b>. Alle Teilnehmer einer Gruppe sind im selben Chat-Kanal – jeder sieht also jede Nachricht.
-      Ihr dürft nur <b>Nullen und Einsen</b> senden.</p>
-      <h3>So läuft es ab</h3>
+      <h2>${B("willkommen")}</h2>
+      <p>${B("einleitung")}</p>
+      <h3>${B("ablauf")}</h3>
       <ol class="regeln">
-        <li>Legt in der Gruppe einen <b>gemeinsamen Gruppennamen</b> fest und gebt ihn unten ein. Jeder bekommt automatisch eine <b>Rollenkarte</b> (A, B, C oder D).</li>
-        <li>In jeder Runde sendet jeder für sich die Nachrichten von seiner Rollenkarte in den Chat.</li>
-        <li>Achtet auf die empfangenen Nachrichten und notiert direkt im Chat, <b>von wem</b> und <b>für wen</b> sie eurer Meinung nach waren.</li>
-        <li>Nach jeder Runde setzt ihr euch zusammen, besprecht die Probleme und entwickelt Lösungsideen. Diese probiert ihr in der nächsten Runde aus.</li>
-        <li><b>Ziel:</b> Am Ende aller 4 Runden wisst ihr, welche Nachricht von wem für wen war.</li>
+        <li>${B("regel1")}</li>
+        <li>${B("regel2")}</li>
+        <li>${B("regel3")}</li>
+        <li>${B("regel4")}</li>
+        <li>${B("regel5")}</li>
       </ol>
-      <div class="hinweis">
-        <b>Wichtig:</b> Die Rollenkarten dürfen <b>nicht</b> untereinander verglichen werden.
-        Während einer laufenden Chat-Runde dürft ihr nur über den Chat kommunizieren – sonst herrscht <b>Funkstille</b>!
-      </div>
+      <div class="hinweis">${B("wichtig")}</div>
     </div>
 
     ${alt && alt.rolle ? `
     <div class="karte">
-      <h3>Weitermachen?</h3>
-      <p>Du bist bereits in der Gruppe <b>${esc(alt.gruppe)}</b> als Teilnehmer <b>${alt.rolle}</b> (${alt.phase==="ende" ? "Auswertung" : "Runde "+alt.runde}).</p>
-      <button class="primaer" id="weiter">Weitermachen</button>
+      <h3>${B("weiterFrage")}</h3>
+      <p>${B("weiterText", {g:esc(alt.gruppe), r:alt.rolle})}</p>
+      <button class="primaer" id="weiter">${B("weiterKnopf")}</button>
     </div>` : ""}
 
     <div class="karte">
-      <h3>Gruppe beitreten</h3>
+      <h3>${B("beitretenTitel")}</h3>
       <div class="zeile">
         <input type="text" id="gruppe" placeholder="Gruppenname, z. B. gruppe3-montag" maxlength="40" style="flex:1;min-width:220px">
-        <button class="primaer" id="beitreten">Beitreten</button>
+        <button class="primaer" id="beitreten">${B("beitretenKnopf")}</button>
       </div>
-      <p class="klein">Tipp: Wählt einen eindeutigen Namen (z. B. mit Datum), damit sich keine fremde Gruppe in euren Kanal verirrt.
-      Groß-/Kleinschreibung spielt keine Rolle.</p>
+      <p class="klein">${B("nameTipp")}</p>
       <p class="falsch" id="startFehler"></p>
     </div>
   </main>`;
   const go = () => {
     const name = kanalName($("#gruppe").value);
-    if(name.length < 3){ $("#startFehler").textContent = "Bitte einen Gruppennamen mit mindestens 3 Zeichen eingeben."; return; }
+    if(name.length < 3){ $("#startFehler").innerHTML = B("fehlerName"); return; }
     beitreten(name);
   };
   $("#beitreten").onclick = go;
@@ -344,9 +562,9 @@ async function beitreten(gruppe){
   S = laden(gruppe) || neuerZustand(gruppe);
   sichern();
   if(!S.rolle){
-    $("#app").innerHTML = `<main><div class="karte"><h2>Verbinde mit Gruppe „${esc(gruppe)}“ …</h2></div></main>`;
+    $("#app").innerHTML = `<main><div class="karte"><h2>${B("verbinde", {g:esc(gruppe)})}</h2></div></main>`;
     try{ await anfrage(steuerKanal(), "0", "JOIN " + ID); setOnline(true); }
-    catch(e){ setOnline(false); zeigeStart(); $("#startFehler").textContent = "Keine Verbindung zum Chat-Server. Liegt die Datei im selben Ordner wie update.php?"; return; }
+    catch(e){ setOnline(false); zeigeStart(); $("#startFehler").innerHTML = B("fehlerServer"); return; }
   }
   phaseAnzeigen();
 }
@@ -365,20 +583,20 @@ function phaseAnzeigen(){
 function rollenkarteHTML(rolle, aktiveRunde){
   let z = "";
   for(let r = 1; r <= RUNDEN; r++){
-    const t = aufgaben(rolle, r).map(a => `sende <span class="bits">${a.d}</span> ${VERB[r-1]} <b>${a.an}</b>`).join(",<br>");
-    z += `<tr class="${r===aktiveRunde?"aktiv":""}"><td class="r">Runde ${r}:</td><td>${t}</td></tr>`;
+    const t = aufgaben(rolle, r).map(a => `<div class="aufgabe">${aufgabeHTML(a, r)}</div>`).join("");
+    z += `<tr class="${r===aktiveRunde?"aktiv":""}"><td class="r">${B("rundeN",{n:r})}</td><td>${t}</td></tr>`;
   }
-  return `<div class="rollenkarte"><div class="rk-kopf">Rollenkarte ${rolle}</div><table>${z}</table></div>`;
+  return `<div class="rollenkarte"><div class="rk-kopf">${I("rollenkarte",{r:rolle})}</div><table>${z}</table></div>`;
 }
 
 function zeigeLobby(){
   $("#app").innerHTML = `
   <main>
     <div class="karte" id="lobby">
-      <h2>Gruppe „${esc(S.gruppe)}“</h2>
-      <div id="lobbyInhalt">Warte auf Rückmeldung vom Server …</div>
+      <h2>${B("gruppe",{g:esc(S.gruppe)})}</h2>
+      <div id="lobbyInhalt">${B("warteServer")}</div>
     </div>
-    <div class="zeile keinDruck"><button class="link" id="verlassen">Gruppe verlassen</button></div>
+    <div class="zeile keinDruck"><button class="link" id="verlassen">${I("verlassen")}</button></div>
   </main>`;
   $("#verlassen").onclick = verlassen;
   let neuGesendet = false;
@@ -387,11 +605,10 @@ function zeigeLobby(){
     const box = $("#lobbyInhalt"); if(!box) return;
     if(idx < 0){
       if(STEUER.beitritte.length && !neuGesendet){ neuGesendet = true; anfrage(steuerKanal(),"0","JOIN "+ID).catch(()=>{}); }
-      box.innerHTML = "Melde mich in der Gruppe an …"; return;
+      box.innerHTML = B("anmelden"); return;
     }
     if(idx >= ROLLEN.length){
-      box.innerHTML = `<p class="falsch">Diese Gruppe ist bereits voll (4 Teilnehmer).</p><p>Bitte wählt einen anderen Gruppennamen.</p>
-        <button class="primaer" id="zurueck">Zurück</button>`;
+      box.innerHTML = `<p class="falsch">${B("voll")}</p><button class="primaer" id="zurueck">${B("zurueck")}</button>`;
       $("#zurueck").onclick = verlassen; return;
     }
     if(!S.rolle){ S.rolle = ROLLEN[idx]; sichern(); kopfAktualisieren(); }
@@ -400,27 +617,27 @@ function zeigeLobby(){
     box.innerHTML = `
       <div class="zeile" style="gap:30px;align-items:flex-start">
         <div>
-          <p>Du bist Teilnehmer</p>
+          <p>${B("duBist")}</p>
           <div class="grossrolle">${S.rolle}</div>
-          <p>Teilnehmer in der Gruppe: <b>${anzahl}/4</b></p>
+          <p>${B("anzahl",{n:anzahl})}</p>
           <div class="teilnehmer">${kacheln}</div>
         </div>
         <div style="flex:1;min-width:260px">${rollenkarteHTML(S.rolle, 1)}</div>
       </div>
-      <div class="hinweis">Zeige deine Rollenkarte niemandem! Sie gilt nur für dich.</div>
-      ${anzahl < 4 ? `<p>Warte, bis alle 4 Teilnehmer beigetreten sind …</p>` : `<p class="richtig">Alle 4 Teilnehmer sind da. Ab jetzt herrscht Funkstille!</p>`}
+      <div class="hinweis">${B("geheim")}</div>
+      ${anzahl < 4 ? `<p>${B("warteAlle")}</p>` : `<p class="richtig">${B("alleDa")}</p>`}
       <div class="zeile">
-        <button class="primaer" id="start" ${anzahl<4?"disabled":""}>Runde 1 starten</button>
-        ${anzahl<4 ? `<button class="link" id="startTrotzdem">trotzdem starten</button>` : ""}
+        <button class="primaer" id="start" ${anzahl<4?"disabled":""}>${B("rundeStarten",{n:1})}</button>
+        ${anzahl<4 ? `<button class="link" id="startTrotzdem">${I("trotzdem")}</button>` : ""}
       </div>`;
-    const los = () => { S.phase = "chat"; S.runde = 1; sichern(); phaseAnzeigen(); };
+    const los = () => { stoppeSchleife(); S.phase = "chat"; S.runde = 1; EINGABE = ""; AUSGANG = []; sichern(); phaseAnzeigen(); };
     $("#start").onclick = los;
-    if($("#startTrotzdem")) $("#startTrotzdem").onclick = () => { if(confirm("Es sind noch nicht alle 4 Teilnehmer da. Trotzdem starten?")) los(); };
+    if($("#startTrotzdem")) $("#startTrotzdem").onclick = () => { if(confirm(P("trotzdemFrage"))) los(); };
   });
 }
 
 function verlassen(){
-  if(S && S.rolle && !confirm("Gruppe wirklich verlassen? Dein Spielstand auf diesem Gerät wird gelöscht.")) return;
+  if(S && S.rolle && !confirm(P("verlassenFrage"))) return;
   if(S){ speicher.del("bc_g_"+S.gruppe); }
   speicher.del("bc_aktiv");
   zeigeStart();
@@ -434,19 +651,17 @@ function logRunde(){ return (S.log[S.runde] ||= []); }
 
 function zeigeChat(){
   kopfAktualisieren();
-  EINGABE = "";
-  AUSGANG = [];
   $("#app").innerHTML = `
   <div id="chatSeite">
     <div id="aufgaben"></div>
-    <div id="verlauf"><p class="klein" style="text-align:center">Runde ${S.runde} – Kanal der Gruppe „${esc(S.gruppe)}“. Sende die Nachrichten von deiner Rollenkarte.</p></div>
+    <div id="verlauf"><p class="klein" style="text-align:center">${B("chatIntro",{n:S.runde, g:esc(S.gruppe)})}</p></div>
     <div id="eingabeLeiste">
       <div id="eingabe"><span class="bits" id="eingabeText"></span><span class="zaehler" id="zaehler">0 Bit</span></div>
       <div class="tasten zeile">
         <button id="b0">0</button><button id="b1">1</button><button id="bBs" title="Löschen">⌫</button>
-        <button class="senden primaer" id="bSenden">Senden ⇪</button>
+        <button class="senden primaer" id="bSenden">${B("senden")}</button>
       </div>
-      <button id="bEnde" style="margin-left:auto">Runde beenden</button>
+      <button id="bEnde" style="margin-left:auto">${B("rundeBeenden")}</button>
     </div>
   </div>`;
   aufgabenZeichnen();
@@ -457,8 +672,8 @@ function zeigeChat(){
   $("#bSenden").onclick = abschicken;
   $("#bEnde").onclick = rundeBeenden;
   document.onkeydown = e => {
-    if(S.phase !== "chat") return;
-    if(e.target.tagName === "SELECT") return;
+    if(!S || S.phase !== "chat") return;
+    if(["SELECT","INPUT","TEXTAREA"].includes(e.target.tagName)) return;
     if(e.key === "0" || e.key === "1") tippe(e.key);
     else if(e.key === "Backspace"){ e.preventDefault(); EINGABE = EINGABE.slice(0,-1); eingabeZeichnen(); }
     else if(e.key === "Enter"){ e.preventDefault(); abschicken(); }
@@ -498,9 +713,9 @@ function aufgabenZeichnen(){
   const html = aufgaben(S.rolle, S.runde).map(a => {
     const i = gesendet.findIndex((t,k) => !verbraucht.has(k) && t.includes(a.d));
     const ok = i >= 0; if(ok) verbraucht.add(i);
-    return `<span class="auf ${ok?"erledigt":""}">${ok?"✓ ":""}sende <span class="bits">${a.d}</span> ${VERB[S.runde-1]} <b>${a.an}</b></span>`;
+    return `<span class="auf ${ok?"erledigt":""}">${ok?"✓ ":""}${aufgabeHTML(a, S.runde)}</span>`;
   }).join("");
-  $("#aufgaben").innerHTML = `<b>Deine Rollenkarte ${S.rolle}, Runde ${S.runde}:</b> ${html}`;
+  $("#aufgaben").innerHTML = `<b>${B("deineKarte",{r:S.rolle, n:S.runde})}</b> ${html}`;
 }
 function auswahl(wert, art, id){
   const opt = ["", ...ROLLEN].map(r => `<option value="${r}" ${r===wert?"selected":""}>${r||"?"}</option>`).join("");
@@ -511,7 +726,7 @@ function blaseZeichnen(e){
   const w = document.createElement("div");
   w.className = e.typ === "eigen" ? "wrap-eigen" : "wrap-fremd";
   w.innerHTML = `<div class="blase ${e.typ} bits">${esc(e.text)}</div>
-    ${e.typ === "fremd" ? `<div class="notiz">Meine Notiz: von ${auswahl(e.von,"von",e.id)} für ${auswahl(e.fuer,"fuer",e.id)}</div>` : ""}
+    ${e.typ === "fremd" ? `<div class="notiz">${I("meineNotiz")} &nbsp; ${I("von")} ${auswahl(e.von,"von",e.id)} &nbsp; ${I("fuer")} ${auswahl(e.fuer,"fuer",e.id)}</div>` : ""}
     <div class="meta">${uhrzeit(e.zeit)}</div>`;
   w.querySelectorAll("select").forEach(sel => sel.onchange = () => {
     const ziel = Object.values(S.log).flat().find(x => x.id === sel.dataset.id);
@@ -522,11 +737,12 @@ function blaseZeichnen(e){
 }
 
 async function rundeBeenden(){
-  if(!confirm(`Runde ${S.runde} beenden? Danach kannst du in dieser Runde nichts mehr senden.`)) return;
+  if(!confirm(P("beendenFrage",{n:S.runde}))) return;
   $("#bEnde").disabled = true;
   // warten, bis alle eigenen Nachrichten wirklich gesendet sind
-  for(let i = 0; i < 50 && AUSGANG.length; i++) await sleep(200);
+  for(let i = 0; i < 50 && (AUSGANG.length || SENDET); i++) await sleep(200);
   stoppeSchleife();
+  AUSGANG = [];
   try{ await anfrage(steuerKanal(), "0", `DONE ${S.runde} ${S.rolle}`); }catch(e){}
   S.phase = "pause"; sichern();
   phaseAnzeigen();
@@ -542,42 +758,41 @@ function zeigePause(){
   $("#app").innerHTML = `
   <main>
     <div class="karte">
-      <h2>Runde ${n} beendet – setzt euch zusammen!</h2>
-      <p>Die Funkstille ist aufgehoben. Setzt euch jetzt in eurer Gruppe zusammen, besprecht die aufgetretenen Probleme und entwickelt Lösungsideen.
-      <b>Die Rollenkarten bleiben weiterhin geheim!</b></p>
-      <p class="klein">Wer hat Runde ${n} schon beendet?</p>
+      <h2>${B("pauseTitel",{n})}</h2>
+      <p>${B("pauseText")}</p>
+      <p class="klein">${B("werFertig",{n})}</p>
       <div class="status" id="status"></div>
     </div>
     <div class="karte">
-      <h3>Besprecht in der Gruppe</h3>
-      <ul class="fragen">${b.fragen.map(f => `<li>${f}</li>`).join("")}</ul>
-      <button class="keinDruck" id="tippKnopf">💡 Tipp anzeigen</button>
-      <div class="tipp" id="tipp">${b.tipp}</div>
+      <h3>${B("besprecht")}</h3>
+      <ul class="fragen">${b.fragen.map(f => `<li>${B(f)}</li>`).join("")}</ul>
+      <button class="keinDruck" id="tippKnopf">${B("tippZeigen")}</button>
+      <div class="tipp" id="tipp">${B(b.tipp)}</div>
     </div>
     <div class="karte">
-      <h3>Deine Mitschrift aus Runde ${n}</h3>
-      ${empf.length ? `<table class="uebersicht"><tr><th>Empfangen</th><th>von?</th><th>für?</th></tr>
+      <h3>${B("mitschrift",{n})}</h3>
+      ${empf.length ? `<table class="uebersicht"><tr><th>${B("empfangen")}</th><th>${B("vonFrage")}</th><th>${B("fuerFrage")}</th></tr>
         ${empf.map(e => `<tr><td class="bits">${esc(e.text)}</td><td>${e.von||"?"}</td><td>${e.fuer||"?"}</td></tr>`).join("")}</table>`
-        : `<p class="klein">Du hast in dieser Runde keine Nachrichten empfangen.</p>`}
-      <h3>Unsere Lösungsidee${n<RUNDEN ? " für die nächste Runde" : ""}</h3>
+        : `<p class="klein">${B("keineEmpfangen")}</p>`}
+      <h3>${B(n < RUNDEN ? "ideeNaechste" : "idee")}</h3>
       <textarea id="notiz" placeholder="Notiert hier eure Ideen …">${esc(S.notizen[n]||"")}</textarea>
     </div>
     <div class="zeile">
-      <button class="primaer" id="weiterKnopf">${n < RUNDEN ? `Runde ${n+1} starten` : "Zur Gesamtübersicht"}</button>
+      <button class="primaer" id="weiterKnopf">${n < RUNDEN ? B("rundeStarten",{n:n+1}) : B("zurUebersicht")}</button>
     </div>
   </main>`;
   $("#tippKnopf").onclick = () => $("#tipp").classList.toggle("offen");
   $("#notiz").oninput = e => { S.notizen[n] = e.target.value; sichern(); };
   $("#weiterKnopf").onclick = () => {
     stoppeSchleife();
-    if(n < RUNDEN){ S.runde = n + 1; S.phase = "chat"; }
+    if(n < RUNDEN){ S.runde = n + 1; S.phase = "chat"; EINGABE = ""; AUSGANG = []; }
     else { S.phase = "ende"; }
     sichern(); phaseAnzeigen();
   };
   starteSteuerSchleife(() => {
     const f = STEUER.fertig[String(n)] || new Set();
     const box = $("#status"); if(!box) return;
-    box.innerHTML = ROLLEN.map(r => `<span class="${f.has(r)?"fertig":""}">${r}: ${f.has(r)?"fertig ✓":"noch im Chat"}</span>`).join("");
+    box.innerHTML = ROLLEN.map(r => `<span class="${f.has(r)?"fertig":""}">${r}: ${I(f.has(r)?"fertig":"nochImChat")}</span>`).join("");
   });
 }
 
@@ -591,9 +806,14 @@ function zuordnen(runde, text){
 function kopfDeuten(text){
   const k = text.length > 8 ? text.slice(0, text.length - 8) : "";
   const name = bits => ROLLEN.find(r => ADRESSE[r] === bits) || "?";
-  if(k.length === 2) return `Kopf <span class="bits">${k}</span> → ${name(k)}`;
-  if(k.length === 4) return `Kopf <span class="bits">${k.slice(0,2)}|${k.slice(2)}</span> → ${name(k.slice(0,2))} | ${name(k.slice(2))}`;
-  return k ? `Kopf <span class="bits">${esc(k)}</span>` : "keine Adresse";
+  if(k.length === 2) return `${I("kopf")} <span class="bits">${k}</span> → ${name(k)}`;
+  if(k.length === 4) return `${I("kopf")} <span class="bits">${k.slice(0,2)}|${k.slice(2)}</span> → ${name(k.slice(0,2))} | ${name(k.slice(2))}`;
+  return k ? `${I("kopf")} <span class="bits">${esc(k)}</span>` : I("keineAdresse");
+}
+function loesungsTabelle(r){
+  return `<table class="uebersicht"><tr><th>${B("von")}</th><th>${B("an")}</th><th>${B("daten")}</th><th>${B("mitAdressierung")}</th></tr>
+    ${loesung(r).map(l => `<tr><td>${l.von}</td><td>${l.an}</td><td class="bits">${l.d}</td><td>${rahmenHTML(l.von,l.an,l.d)}</td></tr>`).join("")}
+  </table>`;
 }
 
 function zeigeUebersicht(){
@@ -613,50 +833,48 @@ function zeigeUebersicht(){
         const okV = e.von === l.von, okF = e.fuer === l.an;
         richtig += (okV?1:0) + (okF?1:0);
         bew = `<span class="${okV?"richtig":"falsch"}">${l.von} ${okV?"✓":"✗"}</span> / <span class="${okF?"richtig":"falsch"}">${l.an} ${okF?"✓":"✗"}</span>`;
-      } else bew = `<span class="klein">nicht zuzuordnen</span>`;
+      } else bew = `<span class="klein">${I("nichtZuordnen")}</span>`;
       return `<tr><td class="bits">${esc(e.text)}</td><td class="klein loesung">${kopfDeuten(e.text)}</td><td>${e.von||"?"}</td><td>${e.fuer||"?"}</td><td class="loesung">${bew}</td></tr>`;
     }).join("");
     teile += `
     <div class="karte">
-      <h3>Runde ${r}</h3>
-      <p><b>Gesendet:</b> ${eigen.length ? eigen.map(e => `<span class="bits">${esc(e.text)}</span>`).join(", ") : "–"}</p>
-      <p><b>Empfangen und notiert:</b></p>
-      ${fremd.length ? `<table class="uebersicht"><tr><th>Nachricht</th><th class="loesung">Aufbau (Schema A=00…D=11)</th><th>von?</th><th>für?</th><th class="loesung">Richtig: von / für</th></tr>${zeilen}</table>`
-                     : `<p class="klein">keine Nachrichten empfangen</p>`}
-      ${S.notizen[r] ? `<p><b>Eure Lösungsidee:</b><br>${esc(S.notizen[r]).replace(/\n/g,"<br>")}</p>` : ""}
+      <h3>${I("rundeTitel",{n:r})}</h3>
+      <p><b>${I("gesendet")}</b> ${eigen.length ? eigen.map(e => `<span class="bits">${esc(e.text)}</span>`).join(", ") : "–"}</p>
+      <p><b>${I("empfNotiert")}</b></p>
+      ${fremd.length ? `<table class="uebersicht"><tr><th>${B("nachricht")}</th><th class="loesung">${B("aufbau")}</th><th>${B("vonFrage")}</th><th>${B("fuerFrage")}</th><th class="loesung">${B("richtigVonFuer")}</th></tr>${zeilen}</table>`
+                     : `<p class="klein">${I("keineNachrichten")}</p>`}
+      ${S.notizen[r] ? `<p><b>${I("eureIdee")}</b><br>${esc(S.notizen[r]).replace(/\n/g,"<br>")}</p>` : ""}
       <div class="loesung">
-        <p><b>Auflösung Runde ${r} (alle Rollenkarten):</b></p>
-        <table class="uebersicht"><tr><th>von</th><th>an</th><th>Daten</th><th>mit Adressierung [Absender|Empfänger|Daten]</th></tr>
-        ${loesung(r).map(l => `<tr><td>${l.von}</td><td>${l.an}</td><td class="bits">${l.d}</td><td>${rahmenHTML(l.von,l.an,l.d)}</td></tr>`).join("")}
-        </table>
+        <p><b>${I("aufloesungRunde",{n:r})}</b></p>
+        ${loesungsTabelle(r)}
       </div>
     </div>`;
   }
+  const offen = document.body.classList.contains("aufgeloest");
   $("#app").innerHTML = `
   <main>
     <div class="karte">
-      <h2>Gesamtübersicht – Teilnehmer ${S.rolle}, Gruppe „${esc(S.gruppe)}“</h2>
-      <p>Hier siehst du alle Nachrichten, die du gesendet und empfangen hast, und deine Notizen dazu.
-      Mit „Auflösung anzeigen“ werden alle Rollenkarten aufgedeckt und deine Zuordnungen geprüft.</p>
+      <h2>${B("ueTitel",{r:S.rolle, g:esc(S.gruppe)})}</h2>
+      <p>${B("ueText")}</p>
       <div class="zeile keinDruck">
-        <button class="primaer" id="aufloesen">Auflösung anzeigen</button>
-        <button id="drucken">Drucken / als PDF speichern</button>
+        <button class="primaer" id="aufloesen">${B(offen ? "ausblenden" : "aufloesen")}</button>
+        <button id="drucken">${B("drucken")}</button>
       </div>
       <div class="loesung">
-        <p style="font-size:1.2rem">Richtig zugeordnet: <b>${richtig} von ${gesamt}</b> Angaben (von/für).</p>
-        <p>Adressen im Lösungsvorschlag: ${ROLLEN.map(r => `${r} = <span class="bits">${ADRESSE[r]}</span>`).join(", ")}
-        · <span class="rahmen"><span class="abs">Absender</span> <span class="emp">Empfänger</span> <span class="dat">Daten</span></span></p>
+        <p style="font-size:1.2rem">${B("ergebnis",{a:richtig, b:gesamt})}</p>
+        <p>${I("adressen")} ${ROLLEN.map(r => `${r} = <span class="bits">${ADRESSE[r]}</span>`).join(", ")}
+        · <span class="rahmen"><span class="abs">${I("absender")}</span> <span class="emp">${I("empfaenger")}</span> <span class="dat">${I("daten")}</span></span></p>
       </div>
     </div>
     ${teile}
-    <div class="zeile keinDruck"><button class="link" id="neu">Neue Gruppe / von vorn beginnen</button></div>
+    <div class="zeile keinDruck"><button class="link" id="neu">${I("neu")}</button></div>
   </main>`;
   $("#aufloesen").onclick = () => {
     const an = document.body.classList.toggle("aufgeloest");
-    $("#aufloesen").textContent = an ? "Auflösung ausblenden" : "Auflösung anzeigen";
+    $("#aufloesen").innerHTML = B(an ? "ausblenden" : "aufloesen");
   };
   $("#drucken").onclick = () => window.print();
-  $("#neu").onclick = verlassen;
+  $("#neu").onclick = () => { document.body.classList.remove("aufgeloest"); verlassen(); };
 }
 
 /* ================================================================
@@ -667,8 +885,7 @@ function zeigeLehrer(){
   let h = `<main><div class="karte"><h2>Alle Rollenkarten</h2><div class="zeile" style="align-items:flex-start">
     ${ROLLEN.map(r => `<div style="flex:1;min-width:260px">${rollenkarteHTML(r,0)}</div>`).join("")}</div></div>`;
   for(let r = 1; r <= RUNDEN; r++){
-    h += `<div class="karte"><h3>Runde ${r}</h3><table class="uebersicht"><tr><th>von</th><th>an</th><th>Daten</th><th>mit Adressierung</th></tr>
-      ${loesung(r).map(l => `<tr><td>${l.von}</td><td>${l.an}</td><td class="bits">${l.d}</td><td>${rahmenHTML(l.von,l.an,l.d)}</td></tr>`).join("")}</table></div>`;
+    h += `<div class="karte"><h3>Runde ${r}</h3>${loesungsTabelle(r)}</div>`;
   }
   $("#app").innerHTML = h + `<p class="klein">Adressen: ${ROLLEN.map(r => `${r} = ${ADRESSE[r]}`).join(", ")}</p></main>`;
 }
@@ -676,8 +893,12 @@ function zeigeLehrer(){
 /* ================================================================
    START
    ================================================================ */
-if(new URLSearchParams(location.search).has("lehrer")) zeigeLehrer();
+$("#sprache").value = SPRACHE;
+document.documentElement.lang = SPRACHE === "de" ? "de" : "de-" + SPRACHE;
+$("#sprache").onchange = e => spracheWechseln(e.target.value);
+if(new URLSearchParams(location.search).has("lehrer")){ LEHRER = true; zeigeLehrer(); $("#sprache").onchange = e => { spracheWechseln(e.target.value); zeigeLehrer(); }; }
 else zeigeStart();
+
 </script>
 </body>
 </html>
