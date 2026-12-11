@@ -13,6 +13,7 @@
     --rot: #d64545;
     --ok: #2e9d4f;
     --gelb: #fff4c2;
+    --blauDunkel: #0b65a8;
   }
   *{box-sizing:border-box}
   html,body{margin:0;height:100%;font-family:Calibri,"Segoe UI",Arial,sans-serif;font-size:17px;color:var(--dunkel);background:#f4f6f8}
@@ -111,6 +112,37 @@
     .blase{font-size:1.2rem;max-width:92%}
     .tasten button{width:48px}
   }
+  /* Startseite */
+  .st-kopf{background:var(--dunkel);color:#fff;border-radius:18px;padding:22px 26px;display:flex;flex-wrap:wrap;align-items:center;gap:20px;margin-bottom:14px}
+  .st-kopf h2{margin:0;font-size:2.1rem}
+  .st-kopf p{margin:4px 0 0;font-size:1.15rem;color:#dbe4ec}
+  .st-kopf .ue, .st-kopf .uei{color:#c4d0db}
+  .st-logo{font-family:Consolas,"Courier New",monospace;font-weight:bold;font-size:1.25rem;line-height:1.1;background:#fff;color:var(--dunkel);border-radius:12px;padding:10px 12px;letter-spacing:2px}
+  .st-ziel{display:flex;align-items:center;gap:14px;background:#e3f1fd;border:2px solid var(--blau);border-radius:14px;padding:14px 18px;font-size:1.15rem;margin-bottom:14px}
+  .st-ziel svg{flex:none;color:var(--blauDunkel)}
+  .st-fakten{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:18px}
+  .st-fakt{flex:1 1 190px;background:#fff;border-radius:14px;padding:14px 16px;display:flex;align-items:center;gap:12px;box-shadow:0 2px 10px rgba(0,0,0,.08)}
+  .st-icon{width:48px;height:48px;border-radius:50%;background:#e3f1fd;color:var(--blauDunkel);display:flex;align-items:center;justify-content:center;flex:none;font-family:Consolas,monospace;font-weight:bold}
+  .st-fakt b{display:block;font-size:1.25rem}
+  .st-fakt span.u{font-size:.95rem;color:#55606b}
+  .st-gruppe{display:flex;flex-wrap:wrap;gap:14px;align-items:stretch}
+  .st-spalte{flex:1 1 240px;display:flex;flex-direction:column;gap:10px}
+  .st-spalte.runde{flex:2 1 460px}
+  .st-label{font-size:.85rem;font-weight:bold;text-transform:uppercase;letter-spacing:1px;color:#55606b;display:flex;align-items:center;gap:6px}
+  .st-schleife{border:2px dashed #8cc4ef;border-radius:14px;padding:12px;display:flex;flex-wrap:wrap;gap:10px;flex:1}
+  .st-schritt{flex:1 1 140px;background:#f1f5f8;border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:6px}
+  .st-schritt.quer{flex-direction:row;align-items:flex-start;gap:12px}
+  .st-schritt h4{margin:0;font-size:1.1rem}
+  .st-nr{width:34px;height:34px;border-radius:50%;background:var(--blauDunkel);color:#fff;font-weight:bold;display:flex;align-items:center;justify-content:center;flex:none}
+  .st-nrzeile{display:flex;align-items:center;gap:10px;color:var(--blauDunkel)}
+  .st-karten{display:flex;gap:6px;margin-top:6px}
+  .st-karten span{width:32px;height:42px;border:2px solid var(--dunkel);border-radius:6px;display:flex;align-items:center;justify-content:center;font-weight:bold}
+  .st-chip{background:#fff;border-radius:8px;padding:3px 8px;font-weight:bold;font-size:.95rem}
+  .st-regeln{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:18px}
+  .st-regel{flex:1 1 300px;background:var(--gelb);border:2px solid #c99700;border-radius:14px;padding:14px 18px;display:flex;align-items:center;gap:14px;color:#4a3700}
+  .st-regel svg{flex:none}
+  .st-regel b{font-size:1.15rem}
+  .st-woerter{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:6px 20px}
   /* Übersetzungen */
   .ue{display:block;font-size:.86em;color:#5a6b7d;font-style:italic;font-weight:normal;margin-top:2px}
   .uei{font-size:.86em;color:#5a6b7d;font-style:italic;font-weight:normal}
@@ -155,37 +187,69 @@ const KARTEN = {
 // Formulierung auf der Rollenkarte je Runde: "fuer" (Runde 1) bzw. "an" (ab Runde 2)
 const VERB = ["fuer","an","an","an"];
 
+// Wörter-Hilfe auf der Startseite: Deutsch, Englisch, Ukrainisch, Türkisch
+const WOERTER = [
+  ["Rollenkarte","role card","рольова картка","rol kartı"],
+  ["Runde","round","раунд","tur"],
+  ["Nachricht","message","повідомлення","mesaj"],
+  ["senden","to send","надсилати","göndermek"],
+  ["notieren","to write down","записувати","not almak"],
+  ["Funkstille","radio silence","радіомовчання","telsiz sessizliği"]
+];
+
 /* ================================================================
    TEXTE  (de = Deutsch, uk = Ukrainisch, tr = Türkisch)
    Platzhalter in geschweiften Klammern, z. B. {n} = Rundennummer
    ================================================================ */
 const TXT = {
   // Einleitung
-  willkommen: {de:"Willkommen zum Rollenspiel „Binär-Chat“",
-    uk:"Ласкаво просимо до рольової гри «Бінарний чат»",
-    tr:"„İkili Sohbet“ rol oyununa hoş geldiniz"},
-  einleitung: {de:"Ihr arbeitet in Gruppen zu je <b>4 Teilnehmern</b>. Alle Teilnehmer einer Gruppe sind im selben Chat-Kanal – jeder sieht also jede Nachricht. Ihr dürft nur <b>Nullen und Einsen</b> senden.",
-    uk:"Ви працюєте в групах по <b>4 учасники</b>. Усі учасники групи перебувають в одному чат-каналі – тобто кожен бачить кожне повідомлення. Надсилати можна лише <b>нулі та одиниці</b>.",
-    tr:"<b>4 kişilik</b> gruplar halinde çalışıyorsunuz. Bir gruptaki tüm katılımcılar aynı sohbet kanalındadır – yani herkes her mesajı görür. Yalnızca <b>sıfır ve bir</b> gönderebilirsiniz."},
-  ablauf: {de:"So läuft es ab", uk:"Як це відбувається", tr:"Nasıl işliyor?"},
-  regel1: {de:"Legt in der Gruppe einen <b>gemeinsamen Gruppennamen</b> fest und gebt ihn unten ein. Jeder bekommt automatisch eine <b>Rollenkarte</b> (A, B, C oder D).",
-    uk:"Домовтеся в групі про <b>спільну назву групи</b> і введіть її нижче. Кожен автоматично отримає <b>рольову картку</b> (A, B, C або D).",
-    tr:"Grup içinde <b>ortak bir grup adı</b> belirleyin ve aşağıya girin. Herkes otomatik olarak bir <b>rol kartı</b> alır (A, B, C veya D)."},
-  regel2: {de:"In jeder Runde sendet jeder für sich die Nachrichten von seiner Rollenkarte in den Chat.",
-    uk:"У кожному раунді кожен самостійно надсилає в чат повідомлення зі своєї рольової картки.",
-    tr:"Her turda herkes kendi rol kartındaki mesajları sohbete kendi başına gönderir."},
-  regel3: {de:"Achtet auf die empfangenen Nachrichten und notiert direkt im Chat, <b>von wem</b> und <b>für wen</b> sie eurer Meinung nach waren.",
-    uk:"Стежте за отриманими повідомленнями і позначайте прямо в чаті, <b>від кого</b> і <b>для кого</b> вони, на вашу думку, були.",
-    tr:"Gelen mesajlara dikkat edin ve sizce <b>kimden</b> ve <b>kime</b> olduklarını doğrudan sohbette not edin."},
-  regel4: {de:"Nach jeder Runde setzt ihr euch zusammen, besprecht die Probleme und entwickelt Lösungsideen. Diese probiert ihr in der nächsten Runde aus.",
-    uk:"Після кожного раунду ви збираєтеся разом, обговорюєте проблеми та придумуєте ідеї рішень. Їх ви випробовуєте в наступному раунді.",
-    tr:"Her turdan sonra bir araya gelir, sorunları konuşur ve çözüm fikirleri geliştirirsiniz. Bunları bir sonraki turda denersiniz."},
-  regel5: {de:"<b>Ziel:</b> Am Ende aller 4 Runden wisst ihr, welche Nachricht von wem für wen war.",
-    uk:"<b>Мета:</b> наприкінці всіх 4 раундів ви знаєте, яке повідомлення від кого і для кого було.",
-    tr:"<b>Amaç:</b> 4 turun sonunda hangi mesajın kimden kime gittiğini biliyorsunuz."},
-  wichtig: {de:"<b>Wichtig:</b> Die Rollenkarten dürfen <b>nicht</b> untereinander verglichen werden. Während einer laufenden Chat-Runde dürft ihr nur über den Chat kommunizieren – sonst herrscht <b>Funkstille</b>!",
-    uk:"<b>Важливо:</b> рольові картки <b>не можна</b> порівнювати між собою. Під час раунду спілкуватися можна лише через чат – в іншому разі діє <b>радіомовчання</b>!",
-    tr:"<b>Önemli:</b> Rol kartları birbiriyle <b>karşılaştırılamaz</b>. Sohbet turu sürerken yalnızca sohbet üzerinden iletişim kurabilirsiniz – aksi halde <b>telsiz sessizliği</b> geçerlidir!"},
+  titel: {de:"Binär-Chat", uk:"Бінарний чат", tr:"İkili Sohbet"},
+  untertitel: {de:"Ein Rollenspiel. Ihr schreibt nur mit <b>0</b> und <b>1</b>.",
+    uk:"Рольова гра. Ви пишете лише <b>0</b> і <b>1</b>.",
+    tr:"Bir rol oyunu. Sadece <b>0</b> ve <b>1</b> ile yazıyorsunuz."},
+  ziel: {de:"<b>Euer Ziel:</b> Am Ende wisst ihr bei jeder Nachricht: <b>von wem</b> und <b>für wen</b>.",
+    uk:"<b>Ваша мета:</b> наприкінці ви знаєте про кожне повідомлення: <b>від кого</b> і <b>для кого</b>.",
+    tr:"<b>Hedefiniz:</b> Sonunda her mesaj için bilirsiniz: <b>kimden</b> ve <b>kime</b>."},
+  fakt1t: {de:"4 Personen", uk:"4 особи", tr:"4 kişi"},
+  fakt1u: {de:"eine Gruppe", uk:"одна група", tr:"bir grup"},
+  fakt2t: {de:"1 Chat", uk:"1 чат", tr:"1 sohbet"},
+  fakt2u: {de:"alle sehen alles", uk:"усі бачать усе", tr:"herkes her şeyi görür"},
+  fakt3t: {de:"nur 0 und 1", uk:"лише 0 і 1", tr:"sadece 0 ve 1"},
+  fakt3u: {de:"keine Buchstaben", uk:"жодних літер", tr:"harf yok"},
+  fakt4t: {de:"4 Runden", uk:"4 раунди", tr:"4 tur"},
+  fakt4u: {de:"immer gleicher Ablauf", uk:"завжди однаковий порядок", tr:"hep aynı akış"},
+  ablauf: {de:"So geht es", uk:"Як це працює", tr:"Nasıl işliyor?"},
+  anfang: {de:"Am Anfang (1×)", uk:"На початку (1×)", tr:"Başta (1×)"},
+  jedeRunde: {de:"Jede Runde (4×)", uk:"Кожен раунд (4×)", tr:"Her tur (4×)"},
+  s1t: {de:"Gruppenname", uk:"Назва групи", tr:"Grup adı"},
+  s1: {de:"Einigt euch auf einen Namen. Gebt ihn unten ein.",
+    uk:"Домовтеся про назву. Введіть її нижче.",
+    tr:"Bir ad üzerinde anlaşın. Aşağıya girin."},
+  s2t: {de:"Rollenkarte", uk:"Рольова картка", tr:"Rol kartı"},
+  s2: {de:"Jeder bekommt eine Karte:", uk:"Кожен отримує картку:", tr:"Herkes bir kart alır:"},
+  s3t: {de:"Senden", uk:"Надсилати", tr:"Gönder"},
+  s3: {de:"Schicke die Nachrichten von <b>deiner</b> Karte.",
+    uk:"Надішли повідомлення зі <b>своєї</b> картки.",
+    tr:"<b>Kendi</b> kartındaki mesajları gönder."},
+  s4t: {de:"Notieren", uk:"Записувати", tr:"Not al"},
+  s4: {de:"Schreibe im Chat zu jeder Nachricht:",
+    uk:"Позначай у чаті для кожного повідомлення:",
+    tr:"Sohbette her mesaj için yaz:"},
+  vonF: {de:"von ?", uk:"від кого?", tr:"kimden?"},
+  fuerF: {de:"für ?", uk:"для кого?", tr:"kime?"},
+  s5t: {de:"Besprechen", uk:"Обговорювати", tr:"Konuş"},
+  s5: {de:"Setzt euch zusammen. Was war schwer? Welche Idee probiert ihr in der nächsten Runde?",
+    uk:"Зберіться разом. Що було складно? Яку ідею ви спробуєте в наступному раунді?",
+    tr:"Bir araya gelin. Ne zordu? Bir sonraki turda hangi fikri deneyeceksiniz?"},
+  regelKarteT: {de:"Karte nicht zeigen", uk:"Не показуй картку", tr:"Kartını gösterme"},
+  regelKarte: {de:"Vergleicht eure Rollenkarten nicht.",
+    uk:"Не порівнюйте свої рольові картки.",
+    tr:"Rol kartlarınızı karşılaştırmayın."},
+  regelFunkT: {de:"Funkstille", uk:"Радіомовчання", tr:"Telsiz sessizliği"},
+  regelFunk: {de:"Während der Runde: nicht sprechen. Nur der Chat.",
+    uk:"Під час раунду: не розмовляти. Лише чат.",
+    tr:"Tur sırasında: konuşmak yok. Sadece sohbet."},
+  woerter: {de:"Wörter-Hilfe", uk:"Словничок", tr:"Kelime yardımı"},
   weiterFrage: {de:"Weitermachen?", uk:"Продовжити?", tr:"Devam edilsin mi?"},
   weiterText: {de:"Du bist bereits in der Gruppe <b>{g}</b> als Teilnehmer <b>{r}</b>.",
     uk:"Ти вже в групі <b>{g}</b> як учасник <b>{r}</b>.",
@@ -516,18 +580,53 @@ function zeigeStart(){
   const alt = aktiv ? laden(aktiv) : null;
   $("#app").innerHTML = `
   <main>
+    <div class="st-kopf">
+      <div class="st-logo" aria-hidden="true">0101<br>1100</div>
+      <div style="flex:1 1 300px">
+        <h2>${I("titel")}</h2>
+        <p>${B("untertitel")}</p>
+      </div>
+    </div>
+
+    <div class="st-ziel"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/></svg><div>${B("ziel")}</div></div>
+
+    <div class="st-fakten">
+      <div class="st-fakt"><div class="st-icon"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><circle cx="17" cy="9" r="2.5"/><path d="M17 14c2.7 0 4.5 1.9 4.5 5"/></svg></div><div><b>${B("fakt1t")}</b><span class="u">${B("fakt1u")}</span></div></div>
+      <div class="st-fakt"><div class="st-icon"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/></svg></div><div><b>${B("fakt2t")}</b><span class="u">${B("fakt2u")}</span></div></div>
+      <div class="st-fakt"><div class="st-icon">0|1</div><div><b>${B("fakt3t")}</b><span class="u">${B("fakt3u")}</span></div></div>
+      <div class="st-fakt"><div class="st-icon"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v4h-4"/></svg></div><div><b>${B("fakt4t")}</b><span class="u">${B("fakt4u")}</span></div></div>
+    </div>
+
     <div class="karte">
-      <h2>${B("willkommen")}</h2>
-      <p>${B("einleitung")}</p>
-      <h3>${B("ablauf")}</h3>
-      <ol class="regeln">
-        <li>${B("regel1")}</li>
-        <li>${B("regel2")}</li>
-        <li>${B("regel3")}</li>
-        <li>${B("regel4")}</li>
-        <li>${B("regel5")}</li>
-      </ol>
-      <div class="hinweis">${B("wichtig")}</div>
+      <h2>${I("ablauf")}</h2>
+      <div class="st-gruppe">
+        <div class="st-spalte">
+          <div class="st-label">${I("anfang")}</div>
+          <div class="st-schritt quer"><div class="st-nr">1</div><div><h4>${I("s1t")}</h4>${B("s1")}</div></div>
+          <div class="st-schritt quer"><div class="st-nr">2</div><div><h4>${I("s2t")}</h4>${B("s2")}
+            <div class="st-karten" aria-hidden="true"><span>A</span><span>B</span><span>C</span><span>D</span></div></div></div>
+        </div>
+        <div class="st-spalte runde">
+          <div class="st-label"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v4h-4"/></svg>${I("jedeRunde")}</div>
+          <div class="st-schleife">
+            <div class="st-schritt"><div class="st-nrzeile"><div class="st-nr">3</div><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l18-8-8 18-2-8z"/></svg></div><h4>${I("s3t")}</h4><div>${B("s3")}</div>
+              <span class="st-chip bits" style="align-self:flex-start">01101</span></div>
+            <div class="st-schritt"><div class="st-nrzeile"><div class="st-nr">4</div><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/></svg></div><h4>${I("s4t")}</h4><div>${B("s4")}</div>
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap"><span class="st-chip">${I("vonF")}</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg><span class="st-chip">${I("fuerF")}</span></div></div>
+            <div class="st-schritt"><div class="st-nrzeile"><div class="st-nr">5</div><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h11v7H7l-4 3z"/><path d="M14 9h7v7l-3-2h-6v-1"/></svg></div><h4>${I("s5t")}</h4><div>${B("s5")}</div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="st-regeln">
+      <div class="st-regel"><svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="3" width="12" height="16" rx="2"/><path d="M3 3l18 18"/></svg><div><b>${I("regelKarteT")}</b><br>${B("regelKarte")}</div></div>
+      <div class="st-regel"><svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 12 4.9"/><path d="M12 18v3"/><path d="M3 3l18 18"/></svg><div><b>${I("regelFunkT")}</b><br>${B("regelFunk")}</div></div>
+    </div>
+
+    <div class="karte">
+      <h3 style="margin-top:0">${I("woerter")} <span class="klein">Deutsch = English</span></h3>
+      <div class="st-woerter">${WOERTER.map(w => `<div><b>${w[0]}</b> = ${w[1]}${SPRACHE==="uk" ? ` <span class="uei" lang="uk">· ${w[2]}</span>` : SPRACHE==="tr" ? ` <span class="uei" lang="tr">· ${w[3]}</span>` : ""}</div>`).join("")}</div>
     </div>
 
     ${alt && alt.rolle ? `
